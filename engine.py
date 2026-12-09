@@ -185,7 +185,7 @@ class Engine:
 
             dice_all += dice.detach().item()
 
-            save_output = torch.sigmoid(preds).cpu().numpy()[0][0]
+            save_output = (torch.sigmoid(preds) > 0.5).cpu().numpy()[0][0]
             save_output = sitk.GetImageFromArray(save_output.astype(np.uint8))
             sitk.WriteImage(save_output, f"{self.predict_dir}/{infos['name'][0]}.nii.gz")
 

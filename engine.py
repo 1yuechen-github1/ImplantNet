@@ -36,6 +36,8 @@ class Engine:
         self.num_workers = int(num_workers)
         self.pin_memory = bool(pin_memory)
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.amp = bool(amp) and self.device.type == "cuda"
+        self.scaler = torch.amp.GradScaler("cuda", enabled=self.amp)
         
         # Model
         self.model = model
@@ -105,11 +107,13 @@ class Engine:
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
             
-            outputs = self.model(images)
-            loss = self.loss(outputs, labels)
+            with torch.autocast(device_type=self.device.type, dtype=torch.float16, enabled=self.amp):
+                outputs = self.model(images)
+                loss = self.loss(outputs.float(), labels)
 
-            loss.backward()
-            self.optimizer.step()
+            self.scaler.scale(loss).backward()
+            self.scaler.step(self.optimizer)
+            self.scaler.update()
             self.scheduler.step()
             self.optimizer.zero_grad()
 
@@ -135,8 +139,9 @@ class Engine:
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
 
-            outputs = self.model(images)
-            loss = self.loss(outputs, labels)
+            with torch.autocast(device_type=self.device.type, dtype=torch.float16, enabled=self.amp):
+                outputs = self.model(images)
+                loss = self.loss(outputs.float(), labels)
             dice = self._dice_coefficient(outputs, labels)
 
             running_loss += loss.detach().item()
@@ -167,7 +172,8 @@ class Engine:
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
 
-            preds = self.model(images)
+            with torch.autocast(device_type=self.device.type, dtype=torch.float16, enabled=self.amp):
+                preds = self.model(images)
             dice = self._dice_coefficient(preds, labels)
 
             dice_all += dice.detach().item()

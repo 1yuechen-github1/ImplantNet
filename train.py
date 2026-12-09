@@ -1,0 +1,61 @@
+import os
+import argparse
+
+from dataset import get_implant_dataset, get_implant_dataset_pt, get_region_dataset, preprocess_to_pt
+from engine import Engine
+from model import UNet
+from models.SegResNet import SegResNet
+
+
+def get_args_parser():
+    parser = argparse.ArgumentParser('', add_help=False)
+    parser.add_argument('--num_epochs', type=int, default=50)
+    parser.add_argument('--val_every', type=int, default=2)
+    parser.add_argument('--batch_size', type=int, default=8)
+    parser.add_argument('--results_dir', type=str, default='./results')
+    parser.add_argument('--dataset_dir', type=str, default='./ImplantData/datasets/ImplantGeneration/2_UP')
+    parser.add_argument('--task', type=str, default='ImplantGeneration_UNet_2_UP')
+    parser.add_argument('--model', type=str, choices=['unet', 'segresnet'], default='unet')
+    parser.add_argument('--pt_dir', type=str, default=None,
+                        help='Directory of preprocessed .pt cases; enables fast tensor loading')
+    parser.add_argument('--preprocess_pt', action='store_true',
+                        help='Convert NIfTI cases to .pt files, then exit')
+
+    return parser
+
+
+def main(args) :
+
+    if args.preprocess_pt:
+        pt_dir = args.pt_dir or os.path.join(args.dataset_dir, "pt_cache")
+        preprocess_to_pt(args.dataset_dir, pt_dir)
+        print(f"Preprocessed tensors saved in: {pt_dir}")
+        return
+
+    if args.pt_dir:
+        train_ds, val_ds = get_implant_dataset_pt(data_dir=args.dataset_dir, pt_dir=args.pt_dir)
+    else:
+        train_ds, val_ds = get_implant_dataset(data_dir=args.dataset_dir)
+
+    model = UNet() if args.model == 'unet' else SegResNet()
+    
+    engine = Engine(
+        model = model,
+        max_epochs = args.num_epochs,
+        batch_size = args.batch_size,
+        val_every = args.val_every,
+        results_dir = args.results_dir
+    )
+    
+    engine.train(train_dataset=train_ds, val_dataset=val_ds)
+
+
+if __name__ == "__main__" :
+    
+    parser = argparse.ArgumentParser('', parents=[get_args_parser()])
+    args = parser.parse_args()
+    
+    args.results_dir = os.path.join(args.results_dir, args.task)
+    os.makedirs(args.results_dir, exist_ok=True)
+    
+    main(args)

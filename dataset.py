@@ -159,13 +159,8 @@ def get_implant_dataset(data_dir, cache=True, is_train=True):
         transforms.ScaleIntensityRanged(
             keys=["image"], a_min=0.0, a_max=255.0, b_min=0.0, b_max=1.0, clip=True
         ),
-        transforms.RandCropByPosNegLabeld(
-            keys=["image", "label"],
-            label_key="label",
-            spatial_size=(128, 128, 128),
-            pos=1,
-            neg=1,
-            # num_samples=3,
+        transforms.CenterSpatialCropd(
+            keys=["image", "label"], roi_size=(128, 128, 128)
         ),
         transforms.ToTensord(keys=["image", "label"]),
     ])
@@ -208,8 +203,9 @@ def get_implant_dataset_pt(data_dir, pt_dir, is_train=True):
         transforms.ToTensord(keys=["image", "label"]),
     ])
     val_transform = transforms.Compose([
-        transforms.RandCropByPosNegLabeld(keys=["image", "label"], label_key="label",
-                                          spatial_size=(128, 128, 128), pos=1, neg=1),
+        transforms.CenterSpatialCropd(
+            keys=["image", "label"], roi_size=(128, 128, 128)
+        ),
         transforms.ToTensord(keys=["image", "label"]),
     ])
     if is_train:

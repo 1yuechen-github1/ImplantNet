@@ -107,7 +107,8 @@ class Engine:
         
         pbar = tqdm(data_loader, leave=True)
         for step, batch in enumerate(pbar):
-            images, labels, infos = self._extract_batch_tensors(batch[0])
+            images, labels, infos = self._extract_batch_tensors(
+                batch if isinstance(batch, dict) else batch[0])
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
             
@@ -141,7 +142,8 @@ class Engine:
 
         pbar = tqdm(data_loader, leave=True)
         for step, batch in enumerate(pbar):
-            images, labels, infos = self._extract_batch_tensors(batch[0])
+            images, labels, infos = self._extract_batch_tensors(
+                batch if isinstance(batch, dict) else batch[0])
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
 

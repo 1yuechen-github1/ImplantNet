@@ -22,6 +22,8 @@ def get_args_parser():
                         help='Convert NIfTI cases to .pt files, then exit')
     parser.add_argument('--num_workers', type=int, default=0,
                         help='Windows + RAM-resident PT cache: keep at 0 to avoid worker dataset copies')
+    parser.add_argument('--resume', type=str, default=None,
+                        help='Checkpoint path to resume, e.g. results_dir/task/weight/last.pt')
 
     return parser
 
@@ -50,6 +52,9 @@ def main(args) :
         amp = True,
         results_dir = args.results_dir
     )
+
+    if args.resume:
+        engine.load_state_dict(args.resume)
     
     engine.train(train_dataset=train_ds, val_dataset=val_ds)
 

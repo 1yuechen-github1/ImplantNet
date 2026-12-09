@@ -43,6 +43,9 @@ class Engine:
         self.model = model
         self.model.to(self.device)
         self.loss = DiceLoss(sigmoid=True)
+        # 对照相比较 DiceLoss 有没有提升
+        # self.dice_loss = DiceLoss(sigmoid=True)
+        # self.bce_loss = nn.BCEWithLogitsLoss()
         self.optimizer = AdamW(self.model.parameters(), lr=lr, weight_decay=weight_decay)
 
         # I/O
@@ -75,7 +78,8 @@ class Engine:
         
         self.scheduler = self._build_scheduler(steps_per_epoch=len(train_loader))
         
-        for epoch in range(self.max_epochs):
+        start_epoch = getattr(self, "start_epoch", 0)
+        for epoch in range(start_epoch, self.max_epochs):
             train_loss = self.train_one_epoch(train_loader, epoch)
             if self.tb is not None:
                 self.tb.add_scalar("loss/train", train_loss, epoch)
@@ -89,9 +93,9 @@ class Engine:
 
                 if val_dice > self.best_dice:
                     self.best_dice = val_dice
-                    self.save_model_weights(os.path.join(self.weight_dir, "best.pt"))
+                    self.save_checkpoint(os.path.join(self.weight_dir, "best.pt"), epoch + 1)
             
-                self.save_model_weights(os.path.join(self.weight_dir, "last.pt"))
+                self.save_checkpoint(os.path.join(self.weight_dir, "last.pt"), epoch + 1)
         
         if self.tb is not None:
             self.tb.close()
@@ -110,6 +114,8 @@ class Engine:
             with torch.autocast(device_type=self.device.type, dtype=torch.float16, enabled=self.amp):
                 outputs = self.model(images)
                 loss = self.loss(outputs.float(), labels)
+                # loss = 0.8 * self.dice_loss(outputs.float(), labels.float()) + 0.2 * self.bce_loss(outputs.float(), labels.float())
+
 
             self.scaler.scale(loss).backward()
             self.scaler.step(self.optimizer)
@@ -142,6 +148,7 @@ class Engine:
             with torch.autocast(device_type=self.device.type, dtype=torch.float16, enabled=self.amp):
                 outputs = self.model(images)
                 loss = self.loss(outputs.float(), labels)
+                # loss = 0.8 * self.dice_loss(outputs.float(), labels.float()) + 0.2 * self.bce_loss(outputs.float(), labels.float())
             dice = self._dice_coefficient(outputs, labels)
 
             running_loss += loss.detach().item()
@@ -238,13 +245,38 @@ class Engine:
         return LambdaLR(self.optimizer, lr_lambda=lr_lambda)
     
 
+    def save_checkpoint(self, weight_path: str, next_epoch: int):
+        torch.save({
+            "model": self.model.state_dict(),
+            "optimizer": self.optimizer.state_dict(),
+            "scheduler": self.scheduler.state_dict(),
+            "scaler": self.scaler.state_dict(),
+            "epoch": next_epoch,
+            "best_dice": self.best_dice,
+            "global_step": self.global_step,
+        }, weight_path)
+
     def save_model_weights(self, weight_path: str):
-        to_save = self.model
-        state = to_save.state_dict()
-        torch.save(state, weight_path)
+        """Save model-only weights for compatibility with inference scripts."""
+        torch.save(self.model.state_dict(), weight_path)
 
 
     def load_state_dict(self, weight_path: str, strict: bool = True):
         sd = torch.load(weight_path, map_location="cpu", weights_only=False)
-        self.model.load_state_dict(sd, strict=strict)
+        if isinstance(sd, dict) and "model" in sd:
+            self.model.load_state_dict(sd["model"], strict=strict)
+            if "optimizer" in sd:
+                self.optimizer.load_state_dict(sd["optimizer"])
+            if "scheduler" in sd and hasattr(self, "scheduler"):
+                self.scheduler.load_state_dict(sd["scheduler"])
+            if "scaler" in sd:
+                self.scaler.load_state_dict(sd["scaler"])
+            self.start_epoch = int(sd.get("epoch", 0))
+            self.best_dice = float(sd.get("best_dice", self.best_dice))
+            self.global_step = int(sd.get("global_step", 0))
+            print(f"Resumed full training state from epoch {self.start_epoch}")
+        else:
+            self.model.load_state_dict(sd, strict=strict)
+            self.start_epoch = 0
+            print("Loaded model weights only; optimizer and epoch start fresh")
 

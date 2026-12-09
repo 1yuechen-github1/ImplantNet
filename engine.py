@@ -189,7 +189,26 @@ class Engine:
             save_output = sitk.GetImageFromArray(save_output.astype(np.uint8))
             sitk.WriteImage(save_output, f"{self.predict_dir}/{infos['name'][0]}.nii.gz")
 
-            print(f"[test {infos['name'][0]}] dice={dice:.4f}")
+            # Export the exact tensors used by the metric in the same local grid.
+            # Comparing the cropped prediction with the original ROI is invalid.
+            audit_dir = os.path.join(self.predict_dir, "metric_inputs")
+            os.makedirs(audit_dir, exist_ok=True)
+            name = infos['name'][0]
+            gt_array = (labels[0, 0] > 0.5).cpu().numpy().astype(np.uint8)
+            sitk.WriteImage(sitk.GetImageFromArray(gt_array),
+                            os.path.join(audit_dir, f"{name}_gt.nii.gz"))
+            sitk.WriteImage(sitk.GetImageFromArray(images[0, 0].float().cpu().numpy()),
+                            os.path.join(audit_dir, f"{name}_image.nii.gz"))
+            saved_pred = sitk.GetArrayFromImage(sitk.ReadImage(
+                os.path.join(self.predict_dir, f"{name}.nii.gz"))) > 0
+            saved_gt = sitk.GetArrayFromImage(sitk.ReadImage(
+                os.path.join(audit_dir, f"{name}_gt.nii.gz"))) > 0
+            file_dice = (2 * np.count_nonzero(saved_pred & saved_gt) + 1e-6) / (
+                np.count_nonzero(saved_pred) + np.count_nonzero(saved_gt) + 1e-6)
+            if not np.isclose(file_dice, dice.item(), atol=1e-5):
+                raise RuntimeError(f"{name}: exported Dice {file_dice} != tensor Dice {dice.item()}")
+
+            print(f"[test {name}] dice={dice:.4f} file_dice={file_dice:.4f}")
 
         mean_dice = dice_all / len(test_loader)
 

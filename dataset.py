@@ -67,17 +67,20 @@ class ImplantDataset(Dataset):
 
 
 class PtImplantDataset(Dataset):
-    """Load preprocessed per-case tensors and apply on-the-fly augmentation."""
+    """Keep preprocessed cases in RAM; random crops and augmentation stay online."""
     def __init__(self, files, metadata, transform=None):
         self.files = files
         self.metadata = metadata
         self.transform = transform
+        self.data = []
+        for path in tqdm(files, desc="Loading PT cache"):
+            self.data.append(torch.load(path, map_location="cpu", weights_only=False))
 
     def __len__(self):
         return len(self.files)
 
     def __getitem__(self, index):
-        data = torch.load(self.files[index], map_location="cpu", weights_only=False)
+        data = self.data[index]
         name = data["name"]
         sample = {
             "image": data["image"].numpy(),

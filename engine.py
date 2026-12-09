@@ -25,6 +25,7 @@ class Engine:
         weight_decay: float = 1e-3,
         num_workers: int = 4,
         amp: bool = False,
+        pin_memory: bool = True,
     ):
         super().__init__()
 
@@ -33,9 +34,12 @@ class Engine:
         self.val_every = int(val_every)
         self.batch_size = int(batch_size)
         self.num_workers = int(num_workers)
+        self.pin_memory = bool(pin_memory)
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         
         # Model
         self.model = model
+        self.model.to(self.device)
         self.loss = DiceLoss(sigmoid=True)
         self.optimizer = AdamW(self.model.parameters(), lr=lr, weight_decay=weight_decay)
 
@@ -55,8 +59,17 @@ class Engine:
     def train(self, train_dataset, val_dataset):
         self.tb = SummaryWriter(self.log_dir)
         
-        train_loader = DataLoader(train_dataset, shuffle=True, batch_size=self.batch_size, num_workers=self.num_workers, drop_last=True)
-        val_loader = DataLoader(val_dataset, shuffle=False, batch_size=1, num_workers=self.num_workers, drop_last=False)
+        loader_options = {
+            "num_workers": self.num_workers,
+            "pin_memory": self.pin_memory and self.device.type == "cuda",
+        }
+        if self.num_workers > 0:
+            loader_options["persistent_workers"] = True
+            loader_options["prefetch_factor"] = 2
+        train_loader = DataLoader(train_dataset, shuffle=True, batch_size=self.batch_size,
+                                  drop_last=True, **loader_options)
+        val_loader = DataLoader(val_dataset, shuffle=False, batch_size=1,
+                                drop_last=False, **loader_options)
         
         self.scheduler = self._build_scheduler(steps_per_epoch=len(train_loader))
         
@@ -88,7 +101,9 @@ class Engine:
         
         pbar = tqdm(data_loader, leave=True)
         for step, batch in enumerate(pbar):
-            images, labels, infos = self._extract_batch_tensors(batch[0]) # batch[0] is ok here because L89 in dataset.py is set to 1 
+            images, labels, infos = self._extract_batch_tensors(batch[0])
+            images = images.to(self.device, non_blocking=True)
+            labels = labels.to(self.device, non_blocking=True).float()
             
             outputs = self.model(images)
             loss = self.loss(outputs, labels)
@@ -117,6 +132,8 @@ class Engine:
         pbar = tqdm(data_loader, leave=True)
         for step, batch in enumerate(pbar):
             images, labels, infos = self._extract_batch_tensors(batch[0])
+            images = images.to(self.device, non_blocking=True)
+            labels = labels.to(self.device, non_blocking=True).float()
 
             outputs = self.model(images)
             loss = self.loss(outputs, labels)
@@ -139,13 +156,16 @@ class Engine:
     @torch.no_grad()
     def inference(self, test_dataset):
 
-        test_loader = DataLoader(test_dataset, shuffle=False, batch_size=1, num_workers=self.num_workers, drop_last=False)
+        test_loader = DataLoader(test_dataset, shuffle=False, batch_size=1, num_workers=self.num_workers,
+                                 drop_last=False, pin_memory=self.pin_memory and self.device.type == "cuda")
         self.model.eval()
 
         dice_all = 0.0
 
         for step, batch in enumerate(test_loader):
             images, labels, infos = self._extract_batch_tensors(batch)
+            images = images.to(self.device, non_blocking=True)
+            labels = labels.to(self.device, non_blocking=True).float()
 
             preds = self.model(images)
             dice = self._dice_coefficient(preds, labels)

@@ -20,6 +20,7 @@ def get_args_parser():
                         help='Directory of preprocessed .pt cases; enables fast tensor loading')
     parser.add_argument('--preprocess_pt', action='store_true',
                         help='Convert NIfTI cases to .pt files, then exit')
+    parser.add_argument('--num_workers', type=int, default=4)
 
     return parser
 
@@ -44,6 +45,7 @@ def main(args) :
         max_epochs = args.num_epochs,
         batch_size = args.batch_size,
         val_every = args.val_every,
+        num_workers = args.num_workers,
         results_dir = args.results_dir
     )
     

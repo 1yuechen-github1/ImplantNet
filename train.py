@@ -3,8 +3,7 @@ import argparse
 
 from dataset import get_implant_dataset, get_implant_dataset_pt, get_region_dataset, preprocess_to_pt
 from engine import Engine
-from model import UNet
-from models.SegResNet import SegResNet
+from models.factory import MODEL_NAMES, build_model
 
 
 def get_args_parser():
@@ -15,7 +14,7 @@ def get_args_parser():
     parser.add_argument('--results_dir', type=str, default='./results')
     parser.add_argument('--dataset_dir', type=str, default='./ImplantData/datasets/ImplantGeneration/2_UP')
     parser.add_argument('--task', type=str, default='ImplantGeneration_UNet_2_UP')
-    parser.add_argument('--model', type=str, choices=['unet', 'segresnet'], default='unet')
+    parser.add_argument('--model', type=str, choices=MODEL_NAMES, default='unet')
     parser.add_argument('--pt_dir', type=str, default=None,
                         help='Directory of preprocessed .pt cases; enables fast tensor loading')
     parser.add_argument('--preprocess_pt', action='store_true',
@@ -41,7 +40,7 @@ def main(args) :
     else:
         train_ds, val_ds = get_implant_dataset(data_dir=args.dataset_dir)
 
-    model = UNet() if args.model == 'unet' else SegResNet()
+    model = build_model(args.model)
     
     engine = Engine(
         model = model,

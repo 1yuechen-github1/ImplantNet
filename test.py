@@ -3,8 +3,7 @@ import argparse
 
 from dataset import get_implant_dataset, get_implant_dataset_pt
 from engine import Engine
-from model import UNet
-from models.SegResNet import SegResNet
+from models.factory import MODEL_NAMES, build_model
 
 
 def get_args_parser():
@@ -12,7 +11,7 @@ def get_args_parser():
     parser.add_argument('--results_dir', type=str, default='./results')
     parser.add_argument('--dataset_dir', type=str, default='./ImplantData/datasets/ImplantGeneration/2_UP')
     parser.add_argument('--task', type=str, default='ImplantGeneration_UNet_2_UP')
-    parser.add_argument('--model', choices=['unet', 'segresnet'], default='unet')
+    parser.add_argument('--model', choices=MODEL_NAMES, default='unet')
     parser.add_argument('--pt_dir', type=str, default=None)
     parser.add_argument('--checkpoint', type=str, default=None,
                         help='Checkpoint path; defaults to results_dir/task/weight/best.pt')
@@ -28,7 +27,7 @@ def main(args) :
     else:
         test_ds = get_implant_dataset(data_dir=args.dataset_dir, is_train=False)
     
-    model = UNet() if args.model == 'unet' else SegResNet()
+    model = build_model(args.model)
     
     engine = Engine(
         model = model,

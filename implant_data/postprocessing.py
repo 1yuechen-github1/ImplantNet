@@ -97,8 +97,6 @@ def main(args) :
         predict_img = sitk.ReadImage(predict_path[it])
         predict = sitk.GetArrayFromImage(predict_img)
         foreground = predict
-        # print(f"{np.unique(predict)} {data_name}: shape={predict.shape}, spacing={predict_img.GetSpacing()}")
-        # foreground = predict > args.threshold
 
         # 使用 26 邻域查找三维连通区域，每个候选区域视为一颗种植体。
         # 小于最小体素数的噪声区域被过滤，最多保留两个最大区域。

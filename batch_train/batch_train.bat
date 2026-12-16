@@ -1,37 +1,35 @@
 @echo off
-setlocal enabledelayedexpansion
+setlocal
 
 set PY=python
-set SCRIPT=train.py
+set SCRIPT=ImplantNet\train.py
 
 set COMMON=--num_epochs 400 --val_every 2 --batch_size 8 ^
  --results_dir dataset\\nnUNet_trained_models\\2026-12-15_results_dir ^
- --dataset_dir dataset\\nnUNet_raw\\Dataset003_Implant ^
- --pt_dir dataset\\nnUNet_trained_models\\2026-12-15_results_dir\\pt_cache ^
+ --dataset_dir dataset\\nnUNet_raw\\Dataset001_Implant ^
+ --pt_dir dataset\\nnUNet_raw\\Dataset001_Implant\\pt_dir ^
  --num_workers 0
 
-REM 每行：task  model
-set NETWORKS=^
- UNETR unetr;^
- V-Net vnet;^
- 3DU-Net 3dunet;^
- Residual 3D U-Net resunet;^
-
-for %%A in (%NETWORKS%) do (
-    for /f "tokens=1,2 delims=;" %%T in ("%%A") do (
-        echo.
-        echo ============================================================
-        echo RUN: %%T  (model=%%U)
-        echo ============================================================
-        %PY% %SCRIPT% --task %%T --model %%U %COMMON%
-        if errorlevel 1 (
-            echo [FAILED] %%T
-            exit /b 1
-        )
-        echo [DONE] %%T
-    )
-)
+REM ===== 每个网络一行：call :run "task" model =====
+call :run "3DU-Net" unet3d
+call :run "UNETR" unetr
+call :run "V-Net" vnet
+call :run "Residual 3D U-Net" resunet3d
 
 echo.
 echo ALL DONE.
 pause
+exit /b 0
+
+:run
+echo.
+echo ============================================================
+echo RUN: %~1  (model=%~2)
+echo ============================================================
+%PY% %SCRIPT% --task "%~1" --model %~2 %COMMON%
+if errorlevel 1 (
+    echo [FAILED] %~1
+    exit /b 1
+)
+echo [DONE] %~1
+exit /b 0

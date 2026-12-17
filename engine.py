@@ -188,6 +188,7 @@ class Engine:
             dice_all += dice.detach().item()
 
             save_output = (torch.sigmoid(preds) > 0.5).cpu().numpy()[0][0]
+            metric_pred = save_output.astype(np.uint8)
             image_path = infos.get("image_path", [None])[0]
             if image_path and os.path.isfile(image_path):
                 reference = sitk.ReadImage(image_path)
@@ -230,8 +231,7 @@ class Engine:
             image_image = sitk.GetImageFromArray(images[0, 0].float().cpu().numpy())
             sitk.WriteImage(gt_image, os.path.join(audit_dir, f"{name}_gt.nii.gz"))
             sitk.WriteImage(image_image, os.path.join(audit_dir, f"{name}_image.nii.gz"))
-            saved_pred = sitk.GetArrayFromImage(sitk.ReadImage(
-                os.path.join(self.predict_dir, f"{name}.nii.gz"))) > 0
+            saved_pred = metric_pred > 0
             saved_gt = sitk.GetArrayFromImage(sitk.ReadImage(
                 os.path.join(audit_dir, f"{name}_gt.nii.gz"))) > 0
             file_dice = (2 * np.count_nonzero(saved_pred & saved_gt) + 1e-6) / (

@@ -22,10 +22,9 @@ def get_args_parser():
 
 def main(args) :
     
-    if args.pt_dir:
-        test_ds = get_implant_dataset_pt(args.dataset_dir, args.pt_dir, is_train=False)
-    else:
-        test_ds = get_implant_dataset(data_dir=args.dataset_dir, is_train=False)
+    # Use the original NIfTI files so the exported mask can retain their
+    # spatial metadata (origin, spacing, and direction).
+    test_ds = get_implant_dataset(data_dir=args.dataset_dir, is_train=False)
     
     model = build_model(args.model)
     

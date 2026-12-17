@@ -50,7 +50,8 @@ class ImplantDataset(Dataset):
             "label": seg_data,
             "info": {
                 "name": item_name,
-                "class_label": self.metadata[item_name]["class_label"]
+                "class_label": self.metadata[item_name]["class_label"],
+                "image_path": image_path,
             }
         } 
 

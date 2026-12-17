@@ -189,6 +189,15 @@ class Engine:
 
             save_output = (torch.sigmoid(preds) > 0.5).cpu().numpy()[0][0]
             save_output = sitk.GetImageFromArray(save_output.astype(np.uint8))
+            image_path = infos.get("image_path", [None])[0]
+            if image_path and os.path.isfile(image_path):
+                reference = sitk.ReadImage(image_path)
+                if save_output.GetSize() != reference.GetSize():
+                    raise RuntimeError(
+                        f"{infos['name'][0]}: prediction size {save_output.GetSize()} "
+                        f"does not match source image size {reference.GetSize()}"
+                    )
+                save_output.CopyInformation(reference)
             sitk.WriteImage(save_output, f"{self.predict_dir}/{infos['name'][0]}.nii.gz")
 
             # Export the exact tensors used by the metric in the same local grid.
@@ -197,10 +206,13 @@ class Engine:
             os.makedirs(audit_dir, exist_ok=True)
             name = infos['name'][0]
             gt_array = (labels[0, 0] > 0.5).cpu().numpy().astype(np.uint8)
-            sitk.WriteImage(sitk.GetImageFromArray(gt_array),
-                            os.path.join(audit_dir, f"{name}_gt.nii.gz"))
-            sitk.WriteImage(sitk.GetImageFromArray(images[0, 0].float().cpu().numpy()),
-                            os.path.join(audit_dir, f"{name}_image.nii.gz"))
+            gt_image = sitk.GetImageFromArray(gt_array)
+            image_image = sitk.GetImageFromArray(images[0, 0].float().cpu().numpy())
+            if image_path and os.path.isfile(image_path):
+                gt_image.CopyInformation(reference)
+                image_image.CopyInformation(reference)
+            sitk.WriteImage(gt_image, os.path.join(audit_dir, f"{name}_gt.nii.gz"))
+            sitk.WriteImage(image_image, os.path.join(audit_dir, f"{name}_image.nii.gz"))
             saved_pred = sitk.GetArrayFromImage(sitk.ReadImage(
                 os.path.join(self.predict_dir, f"{name}.nii.gz"))) > 0
             saved_gt = sitk.GetArrayFromImage(sitk.ReadImage(

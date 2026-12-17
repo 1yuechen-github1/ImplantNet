@@ -188,16 +188,36 @@ class Engine:
             dice_all += dice.detach().item()
 
             save_output = (torch.sigmoid(preds) > 0.5).cpu().numpy()[0][0]
-            save_output = sitk.GetImageFromArray(save_output.astype(np.uint8))
             image_path = infos.get("image_path", [None])[0]
             if image_path and os.path.isfile(image_path):
                 reference = sitk.ReadImage(image_path)
-                if save_output.GetSize() != reference.GetSize():
-                    raise RuntimeError(
-                        f"{infos['name'][0]}: prediction size {save_output.GetSize()} "
-                        f"does not match source image size {reference.GetSize()}"
+                source_size = tuple(reference.GetSize())
+                prediction_size = tuple(reversed(save_output.shape))
+                if prediction_size == source_size:
+                    restored_output = save_output.astype(np.uint8)
+                else:
+                    restored_output = np.zeros(
+                        tuple(reversed(source_size)), dtype=np.uint8
                     )
+                    source_shape = restored_output.shape
+                    prediction_shape = save_output.shape
+                    starts = [
+                        (source_shape[axis] - prediction_shape[axis]) // 2
+                        for axis in range(3)
+                    ]
+                    ends = [starts[axis] + prediction_shape[axis] for axis in range(3)]
+                    if any(start < 0 for start in starts):
+                        raise RuntimeError(
+                            f"{infos['name'][0]}: prediction size {prediction_size} "
+                            f"is larger than source image size {source_size}"
+                        )
+                    restored_output[
+                        starts[0]:ends[0], starts[1]:ends[1], starts[2]:ends[2]
+                    ] = save_output.astype(np.uint8)
+                save_output = sitk.GetImageFromArray(restored_output)
                 save_output.CopyInformation(reference)
+            else:
+                save_output = sitk.GetImageFromArray(save_output.astype(np.uint8))
             sitk.WriteImage(save_output, f"{self.predict_dir}/{infos['name'][0]}.nii.gz")
 
             # Export the exact tensors used by the metric in the same local grid.
@@ -208,9 +228,6 @@ class Engine:
             gt_array = (labels[0, 0] > 0.5).cpu().numpy().astype(np.uint8)
             gt_image = sitk.GetImageFromArray(gt_array)
             image_image = sitk.GetImageFromArray(images[0, 0].float().cpu().numpy())
-            if image_path and os.path.isfile(image_path):
-                gt_image.CopyInformation(reference)
-                image_image.CopyInformation(reference)
             sitk.WriteImage(gt_image, os.path.join(audit_dir, f"{name}_gt.nii.gz"))
             sitk.WriteImage(image_image, os.path.join(audit_dir, f"{name}_image.nii.gz"))
             saved_pred = sitk.GetArrayFromImage(sitk.ReadImage(

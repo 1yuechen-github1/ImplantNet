@@ -171,7 +171,7 @@ def get_implant_dataset(data_dir, cache=True, is_train=True):
         ),
         transforms.CenterSpatialCropd(
             keys=["image", "label"], 
-            roi_size=(140, 140, 140)
+            roi_size=(128, 128, 128)
         ),
         transforms.ToTensord(keys=["image", "label"]),
     ])

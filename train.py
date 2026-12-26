@@ -17,6 +17,8 @@ def get_args_parser():
     parser.add_argument('--model', type=str, choices=MODEL_NAMES, default='unet')
     parser.add_argument('--pt_dir', type=str, default=None,
                         help='Directory of preprocessed .pt cases; enables fast tensor loading')
+    parser.add_argument('--split_json', type=str, default=None,
+                        help='Optional JSON with train/val case IDs (used by k-fold training)')
     parser.add_argument('--preprocess_pt', action='store_true',
                         help='Convert NIfTI cases to .pt files, then exit')
     parser.add_argument('--num_workers', type=int, default=0,
@@ -36,9 +38,13 @@ def main(args) :
         return
 
     if args.pt_dir:
-        train_ds, val_ds = get_implant_dataset_pt(data_dir=args.dataset_dir, pt_dir=args.pt_dir)
+        train_ds, val_ds = get_implant_dataset_pt(
+            data_dir=args.dataset_dir, pt_dir=args.pt_dir, split_json=args.split_json
+        )
     else:
-        train_ds, val_ds = get_implant_dataset(data_dir=args.dataset_dir)
+        train_ds, val_ds = get_implant_dataset(
+            data_dir=args.dataset_dir, split_json=args.split_json
+        )
 
     model = build_model(args.model)
     

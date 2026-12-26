@@ -13,6 +13,8 @@ def get_args_parser():
     parser.add_argument('--task', type=str, default='ImplantGeneration_UNet_2_UP')
     parser.add_argument('--model', choices=MODEL_NAMES, default='unet')
     parser.add_argument('--pt_dir', type=str, default=None)
+    parser.add_argument('--split_json', type=str, default=None,
+                        help='Export validation cases from this fold JSON')
     parser.add_argument('--checkpoint', type=str, default=None,
                         help='Checkpoint path; defaults to results_dir/task/weight/best.pt')
     parser.add_argument('--num_workers', type=int, default=0)
@@ -24,7 +26,8 @@ def main(args) :
     
     # Use the original NIfTI files so the exported mask can retain their
     # spatial metadata (origin, spacing, and direction).
-    test_ds = get_implant_dataset(data_dir=args.dataset_dir, is_train=False)
+    test_ds = get_implant_dataset(data_dir=args.dataset_dir, is_train=False,
+                                  split_json=args.split_json)
     
     model = build_model(args.model)
     

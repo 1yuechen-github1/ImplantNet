@@ -123,20 +123,45 @@ def preprocess_to_pt(data_dir, pt_dir):
             }, out_path)
 
 
-def get_implant_dataset(data_dir, cache=True, is_train=True):
-    
-    with open(f"{data_dir}/splits_final.json", 'r') as file:
-        data_split = json.load(file)
+def get_implant_dataset(data_dir, cache=True, is_train=True, split_json=None):
     with open(f"{data_dir}/metadata.json", 'r') as file:
         metadata = json.load(file)
 
-    all_images = sorted(glob.glob(f"{data_dir}/imagesTr/*.nii.gz"))
-    all_labels =  sorted(glob.glob(f"{data_dir}/labelsTr/*.nii.gz"))
-    train_files = [[all_images[i], all_labels[i]] for i in range(len(all_images))]
+    if split_json is not None:
+        with open(split_json, "r", encoding="utf-8") as file:
+            data_split = json.load(file)
+        image_by_name = {}
+        label_by_name = {}
+        for folder in ("imagesTr", "imagesTs"):
+            for path in glob.glob(os.path.join(data_dir, folder, "*.nii.gz")):
+                name = os.path.basename(path).replace("_0000.nii.gz", "")
+                image_by_name[name] = path
+        for folder in ("labelsTr", "labelsTs"):
+            for path in glob.glob(os.path.join(data_dir, folder, "*.nii.gz")):
+                name = os.path.basename(path).replace(".nii.gz", "")
+                label_by_name[name] = path
 
-    all_images = sorted(glob.glob(f"{data_dir}/imagesTs/*.nii.gz"))
-    all_labels =  sorted(glob.glob(f"{data_dir}/labelsTs/*.nii.gz"))
-    test_files = [[all_images[i], all_labels[i]] for i in range(len(all_images))]
+        def files_for(case_names):
+            missing = [
+                name for name in case_names
+                if name not in image_by_name or name not in label_by_name
+            ]
+            if missing:
+                raise FileNotFoundError(
+                    f"Missing image/label files for split cases: {missing[:10]}"
+                )
+            return [[image_by_name[name], label_by_name[name]] for name in case_names]
+
+        train_files = files_for(data_split["train"])
+        test_files = files_for(data_split["val"])
+    else:
+        all_images = sorted(glob.glob(f"{data_dir}/imagesTr/*.nii.gz"))
+        all_labels = sorted(glob.glob(f"{data_dir}/labelsTr/*.nii.gz"))
+        train_files = [[all_images[i], all_labels[i]] for i in range(len(all_images))]
+
+        all_images = sorted(glob.glob(f"{data_dir}/imagesTs/*.nii.gz"))
+        all_labels = sorted(glob.glob(f"{data_dir}/labelsTs/*.nii.gz"))
+        test_files = [[all_images[i], all_labels[i]] for i in range(len(all_images))]
 
     train_transform = transforms.Compose([
         transforms.ScaleIntensityRanged(
@@ -184,10 +209,11 @@ def get_implant_dataset(data_dir, cache=True, is_train=True):
         return ImplantDataset(test_files, metadata, transform=test_transform)
 
 
-def get_implant_dataset_pt(data_dir, pt_dir, is_train=True):
+def get_implant_dataset_pt(data_dir, pt_dir, is_train=True, split_json=None):
     with open(os.path.join(data_dir, "metadata.json"), encoding="utf-8") as f:
         metadata = json.load(f)
-    with open(os.path.join(data_dir, "splits_final.json"), encoding="utf-8") as f:
+    split_path = split_json or os.path.join(data_dir, "splits_final.json")
+    with open(split_path, encoding="utf-8") as f:
         split = json.load(f)
     train_files = sorted(glob.glob(os.path.join(pt_dir, "*.pt")))
     train_names = set(split["train"])

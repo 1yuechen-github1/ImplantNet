@@ -18,6 +18,8 @@ def get_args_parser():
     parser.add_argument('--checkpoint', type=str, default=None,
                         help='Checkpoint path; defaults to results_dir/task/weight/best.pt')
     parser.add_argument('--num_workers', type=int, default=0)
+    parser.add_argument('--in_channels', type=int, default=None,
+                        help='Number of input channels; default: auto-detect from the data')
 
     return parser
 
@@ -29,7 +31,16 @@ def main(args) :
     test_ds = get_implant_dataset(data_dir=args.dataset_dir, is_train=False,
                                   split_json=args.split_json)
     
-    model = build_model(args.model)
+    if args.in_channels is None:
+        args.in_channels = test_ds.num_channels
+    elif args.in_channels != test_ds.num_channels:
+        raise ValueError(
+            f"--in_channels={args.in_channels} but dataset has "
+            f"{test_ds.num_channels} channel(s)"
+        )
+    print(f"Using {args.in_channels} input channel(s)")
+
+    model = build_model(args.model, in_channels=args.in_channels)
     
     engine = Engine(
         model = model,

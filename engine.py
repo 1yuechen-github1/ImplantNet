@@ -107,7 +107,7 @@ class Engine:
         
         pbar = tqdm(data_loader, leave=True)
         for step, batch in enumerate(pbar):
-            images, labels, infos = self._extract_batch_tensors(
+            images, labels = self._extract_batch_tensors(
                 batch if isinstance(batch, dict) else batch[0])
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
@@ -142,7 +142,7 @@ class Engine:
 
         pbar = tqdm(data_loader, leave=True)
         for step, batch in enumerate(pbar):
-            images, labels, infos = self._extract_batch_tensors(
+            images, labels = self._extract_batch_tensors(
                 batch if isinstance(batch, dict) else batch[0])
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
@@ -271,12 +271,12 @@ class Engine:
         elif isinstance(batch, dict):
             images = batch["image"]
             labels = batch["label"]
-            infos = batch["info"]
+            # infos = batch["info"]
         elif isinstance(batch, (list, tuple)):
             images, labels, infos = batch
         else:
             raise TypeError(f"Unsupported batch type: {type(batch)}")
-        return images, labels, infos
+        return images, labels
 
 
     def _build_scheduler(self, steps_per_epoch: int):

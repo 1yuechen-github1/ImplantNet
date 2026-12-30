@@ -2,12 +2,12 @@
 setlocal
 
 set PY=python
-set SCRIPT=ImplantNet\train.py
+set SCRIPT=ImplantNet-final\ImplantNet\train.py
 
-set COMMON=--num_epochs 400 --val_every 2 --batch_size 8 ^
- --results_dir dataset\\nnUNet_trained_models\\2026-12-15_results_dir ^
- --dataset_dir dataset\\nnUNet_raw\\Dataset001_Implant ^
- --pt_dir dataset\\nnUNet_raw\\Dataset001_Implant\\pt_dir ^
+set COMMON=--num_epochs 250 --val_every 2 --batch_size 8 ^
+ --results_dir dataset\\nnUNet_trained_models\\2026-12-30_results_dir ^
+ --dataset_dir dataset\\nnUNet_raw\\Dataset017_implant ^
+ --pt_dir dataset\\nnUNet_raw\\Dataset017_implant\\pt_cache ^
  --num_workers 0
 
 REM ===== 每个网络一行：call :run "task" model =====

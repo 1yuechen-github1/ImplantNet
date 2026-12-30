@@ -25,6 +25,9 @@ def get_args_parser():
                         help='Windows + RAM-resident PT cache: keep at 0 to avoid worker dataset copies')
     parser.add_argument('--resume', type=str, default=None,
                         help='Checkpoint path to resume, e.g. results_dir/task/weight/last.pt')
+    parser.add_argument('--in_channels', type=int, default=None,
+                        help='Number of input channels; default: auto-detect from the data')
+
 
     return parser
 
@@ -46,7 +49,22 @@ def main(args) :
             data_dir=args.dataset_dir, split_json=args.split_json
         )
 
-    model = build_model(args.model)
+    if args.in_channels is None:
+        args.in_channels = train_ds.num_channels
+    elif args.in_channels != train_ds.num_channels:
+        raise ValueError(
+            f"--in_channels={args.in_channels} but dataset has "
+            f"{train_ds.num_channels} channel(s)"
+        )
+    if getattr(val_ds, "num_channels", args.in_channels) != args.in_channels:
+        raise ValueError(
+            f"train has {args.in_channels} channel(s) but val has "
+            f"{val_ds.num_channels}"
+        )
+    print(f"Using {args.in_channels} input channel(s)")
+
+    model = build_model(args.model, in_channels=args.in_channels)
+
     
     engine = Engine(
         model = model,

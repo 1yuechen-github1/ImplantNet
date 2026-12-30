@@ -62,6 +62,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch_size", type=int, default=8)
     parser.add_argument("--num_workers", type=int, default=0)
     parser.add_argument(
+        "--in_channels",
+        type=int,
+        default=None,
+        help="Number of input channels; default: auto-detect from the data",
+    )
+    parser.add_argument(
         "--generate_only",
         action="store_true",
         help="Only write split JSON files; do not start model training",
@@ -203,6 +209,8 @@ def train_folds(args: argparse.Namespace, fold_data: list[dict[str, list[str]]])
         ]
         if pt_dir is not None:
             command.extend(["--pt_dir", str(pt_dir)])
+        if args.in_channels is not None:
+            command.extend(["--in_channels", str(args.in_channels)])
 
         print(f"\nStarting fold {index + 1}/{len(fold_data)}: {task_name}", flush=True)
         subprocess.run(command, cwd=train_script.parent, check=True)
@@ -233,7 +241,7 @@ def export_val_masks(args: argparse.Namespace) -> None:
             raise ValueError(f"Empty validation set in {split_path}")
         if set(split["val"]) & set(split.get("train", [])):
             raise ValueError(f"Train/val overlap in {split_path}")
-        commands.append([
+        command = [
             sys.executable, str(script),
             "--dataset_dir", str(dataset_dir),
             "--split_json", str(split_path),
@@ -241,7 +249,10 @@ def export_val_masks(args: argparse.Namespace) -> None:
             "--results_dir", str(output_dir),
             "--task", task, "--model", args.model,
             "--num_workers", str(args.num_workers),
-        ])
+        ]
+        if args.in_channels is not None:
+            command.extend(["--in_channels", str(args.in_channels)])
+        commands.append(command)
     for index, command in enumerate(commands):
         print(f"Exporting val masks: fold {index + 1}/{args.folds}", flush=True)
         subprocess.run(command, cwd=script.parent, check=True)

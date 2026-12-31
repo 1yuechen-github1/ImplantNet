@@ -177,7 +177,8 @@ class Engine:
         dice_all = 0.0
 
         for step, batch in enumerate(test_loader):
-            images, labels, infos = self._extract_batch_tensors(batch)
+            images, labels = self._extract_batch_tensors(batch)
+            infos = batch["info"]
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True).float()
 

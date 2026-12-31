@@ -129,11 +129,10 @@ def _cases_from_names(data_dir, names, label_index):
 
 
 class ImplantDataset(Dataset):
-    def __init__(self, datalist, metadata=None, transform=None, cache=False) -> None:
+    def __init__(self, datalist, transform=None, cache=False) -> None:
         super().__init__()
         self.transform = transform
         self.datalist = datalist
-        self.metadata = metadata
         self.cache = cache
         self.num_channels = _check_channel_consistency(datalist)
         if cache:
@@ -176,11 +175,6 @@ class ImplantDataset(Dataset):
             "label": seg_data,
             "info": {
                 "name": item_name,
-                "class_label": (
-                    self.metadata[item_name]["class_label"]
-                    if self.metadata and item_name in self.metadata
-                    else None
-                ),
                 "image_path": image_paths[0],
             },
         }
@@ -199,9 +193,8 @@ class ImplantDataset(Dataset):
 class PtImplantDataset(Dataset):
     """Keep preprocessed cases in RAM; random crops and augmentation stay online."""
 
-    def __init__(self, files, metadata=None, transform=None):
+    def __init__(self, files, transform=None):
         self.files = files
-        self.metadata = metadata
         self.transform = transform
         self.data = []
         self.num_channels = None
@@ -222,18 +215,9 @@ class PtImplantDataset(Dataset):
 
     def __getitem__(self, index):
         data = self.data[index]
-        name = data["name"]
         sample = {
             "image": data["image"].numpy(),
             "label": data["label"].numpy(),
-            # "info": {
-            #     "name": name,
-            #     "class_label": (
-            #         self.metadata[name]["class_label"]
-            #         if self.metadata and name in self.metadata
-            #         else None
-            #     ),
-            # },
         }
         return self.transform(sample) if self.transform else sample
 
@@ -280,9 +264,6 @@ def preprocess_to_pt(data_dir, pt_dir):
 
 
 def get_implant_dataset(data_dir, cache=True, is_train=True, split_json=None):
-    with open(f"{data_dir}/metadata.json", "r") as file:
-        metadata = json.load(file)
-
     if split_json is not None:
         with open(split_json, "r", encoding="utf-8") as file:
             data_split = json.load(file)
@@ -326,16 +307,14 @@ def get_implant_dataset(data_dir, cache=True, is_train=True, split_json=None):
     ])
 
     if is_train:
-        train_ds = ImplantDataset(train_files, metadata, transform=train_transform, cache=cache)
-        val_ds = ImplantDataset(test_files, metadata, transform=val_transform, cache=cache)
+        train_ds = ImplantDataset(train_files, transform=train_transform, cache=cache)
+        val_ds = ImplantDataset(test_files, transform=val_transform, cache=cache)
         return train_ds, val_ds
     else:
-        return ImplantDataset(test_files, metadata, transform=test_transform)
+        return ImplantDataset(test_files, transform=test_transform)
 
 
 def get_implant_dataset_pt(data_dir, pt_dir, is_train=True, split_json=None):
-    # with open(os.path.join(data_dir, "metadata.json"), encoding="utf-8") as f:
-    #     metadata = json.load(f)
     split_path = split_json or os.path.join(data_dir, "splits_final.json")
     with open(split_path, encoding="utf-8") as f:
         split = json.load(f)
@@ -358,10 +337,9 @@ def get_implant_dataset_pt(data_dir, pt_dir, is_train=True, split_json=None):
         ),
         transforms.ToTensord(keys=["image", "label"]),
     ])
-    metadata = None
     if is_train:
-        train_ds = PtImplantDataset(train_files, metadata, train_transform)
-        val_ds = PtImplantDataset(test_files, metadata, val_transform)
+        train_ds = PtImplantDataset(train_files, train_transform)
+        val_ds = PtImplantDataset(test_files, val_transform)
         if train_ds.num_channels != val_ds.num_channels:
             raise ValueError(
                 f"train has {train_ds.num_channels} channels, "
@@ -372,15 +350,10 @@ def get_implant_dataset_pt(data_dir, pt_dir, is_train=True, split_json=None):
         transforms.CenterSpatialCropd(keys=["image", "label"], roi_size=(128, 128, 128)),
         transforms.ToTensord(keys=["image", "label"]),
     ])
-    return PtImplantDataset(test_files, metadata, test_transform)
+    return PtImplantDataset(test_files, test_transform)
 
 
 def get_region_dataset(data_dir, cache=True, is_train=True):
-    with open(f"{data_dir}/splits_final.json", 'r') as file:
-        data_split = json.load(file)
-    with open(f"{data_dir}/metadata.json", 'r') as file:
-        metadata = json.load(file)
-
     train_files = _collect_cases(data_dir, "imagesTr", "labelsTr")
     test_files = _collect_cases(data_dir, "imagesTs", "labelsTs")
 
@@ -394,8 +367,8 @@ def get_region_dataset(data_dir, cache=True, is_train=True):
     ])
 
     if is_train:
-        train_ds = ImplantDataset(train_files, metadata, transform=train_transform, cache=cache)
-        val_ds = ImplantDataset(test_files, metadata, transform=test_transform, cache=cache)
+        train_ds = ImplantDataset(train_files, transform=train_transform, cache=cache)
+        val_ds = ImplantDataset(test_files, transform=test_transform, cache=cache)
         return train_ds, val_ds
     else:
-        return ImplantDataset(test_files, metadata, transform=test_transform)
+        return ImplantDataset(test_files, transform=test_transform)
